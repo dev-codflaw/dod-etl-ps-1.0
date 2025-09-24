@@ -17,3 +17,6 @@ SPACES_ENDPOINT = os.getenv("SPACES_ENDPOINT")
 FILE_VISIBILITY = os.getenv("FILE_VISIBILITY", "private")
 FETCH_DELAY_MIN = int(os.getenv("FETCH_DELAY_MIN", 10))
 FETCH_DELAY_MAX = int(os.getenv("FETCH_DELAY_MAX", 20))
+
+# ✅ Toggle headless from .env
+HEADLESS = os.getenv("HEADLESS", "true").lower() == "true"

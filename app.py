@@ -46,7 +46,7 @@ def process_facebook_url(document):
 
         with sync_playwright() as p:
             browser = p.chromium.launch(
-                headless=False,
+                headless=config.HEADLESS,  # ✅ now controlled by .env
                 timeout=40000,
                 args=[
                     "--disable-blink-features=AutomationControlled",
@@ -85,10 +85,33 @@ def process_facebook_url(document):
                         ContentType="text/html",
                         ACL="public-read" if config.FILE_VISIBILITY == "public" else "private"
                     )
+                    # Build a public URL (use CDN endpoint if provided; else bucket subdomain)
+                    try:
+                        cdn = getattr(config, "SPACES_CDN_ENDPOINT", None)  # optional
+                        if cdn:
+                            base = cdn.rstrip("/")
+                            public_url = f"{base}/{filename}"
+                        else:
+                            ep = config.SPACES_ENDPOINT.rstrip("/")
+                            if ep.startswith("http"):
+                                ep = ep.split("://", 1)[1]
+                            public_url = f"https://{config.SPACES_BUCKET}.{ep}/{filename}"
+                    except Exception as e_build:
+                        public_url = None
+                        print(f"⚠️ Could not build public URL for {url_id}: {e_build}")
+
                     print(f"✅ Uploaded {filename} to Spaces")
+                    if public_url:
+                        print(f"🔗 URL: {public_url}")
+
+                    # Save status + URL back to the same Mongo object
                     collection.update_one(
                         {"url_id": url_id},
-                        {"$set": {"status": "page_saved", "error_msg": None}}
+                        {"$set": {
+                            "status": "page_saved",
+                            "error_msg": None,
+                            "file_url": public_url  # saved only on success
+                        }}
                     )
                 except Exception as e:
                     print(f"❌ S3 Upload Failed for {url_id}: {e}")
